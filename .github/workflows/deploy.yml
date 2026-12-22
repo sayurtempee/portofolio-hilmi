@@ -1,4 +1,4 @@
-name: Deploy React Placeholder to cPanel FTP
+name: Deploy Portofolio to cPanel
 
 on:
   push:

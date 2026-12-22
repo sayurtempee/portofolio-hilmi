@@ -1,16 +1,39 @@
-# React + Vite
+# Portofolio Hilmi Aliza
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Portofolio pribadi yang menampilkan profil, keahlian, proyek, galeri, dan aktivitas GitHub.
 
-Currently, two official plugins are available:
+**Website:** [my-porto.hilmializa.my.id](https://my-porto.hilmializa.my.id/)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Teknologi
 
-## React Compiler
+- React dan Vite
+- Tailwind CSS
+- GitHub Actions untuk build dan deployment ke cPanel melalui FTP
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Menjalankan secara lokal
 
-## Expanding the Oxlint configuration
+```bash
+npm ci
+npm run dev
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Validasi dan build
+
+```bash
+npm run lint
+npm run build
+```
+
+Hasil build tersedia di direktori `dist/`.
+
+## Deployment
+
+Workflow `.github/workflows/deploy.yml` berjalan saat ada push ke branch `main` atau dijalankan manual dari tab **Actions**. Workflow membangun aplikasi, lalu mengunggah isi `dist/` ke cPanel.
+
+Tambahkan secrets berikut di **Settings → Secrets and variables → Actions** pada repository:
+
+- `FTP_SERVER`
+- `FTP_USERNAME`
+- `FTP_PASSWORD`
+
+Cache HTTP untuk gambar disetel satu hari, aset build bernama hash satu tahun, dan `index.html` selalu divalidasi ulang. Cloudflare dapat menyajikan aset dari edge cache jika DNS website menggunakan proxy Cloudflare dan tidak ada Cache Rule yang mengganti header origin. Cache browser HTTP digunakan untuk kunjungan ulang; gambar tidak disimpan dalam LocalStorage.

@@ -1,1 +1,317 @@
 @import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, monospace;
+}
+
+:root {
+  --bg: #f7f6f2;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #efece6;
+  --bg-header: rgba(247, 246, 242, 0.82);
+  --border: rgba(30, 37, 43, 0.09);
+  --border-strong: rgba(30, 37, 43, 0.16);
+  --text: #1e252b;
+  --text-muted: #55606b;
+  --text-soft: #75808b;
+  --accent: #2f6f62;
+  --accent-hover: #255a4f;
+  --accent-contrast: #f7f6f2;
+  --accent-soft: rgba(47, 111, 98, 0.1);
+  --accent-border: rgba(47, 111, 98, 0.24);
+  --overlay-bg: rgba(247, 246, 242, 0.84);
+  --overlay-border: rgba(30, 37, 43, 0.12);
+  --overlay-text: #1a2127;
+  --overlay-muted: #424d57;
+  --shadow-soft: 0 10px 30px -18px rgba(30, 37, 43, 0.18);
+  --shadow-hover: 0 18px 40px -22px rgba(30, 37, 43, 0.24);
+  --shadow-focus: 0 0 0 3px rgba(47, 111, 98, 0.14);
+  --cursor-glow: rgba(47, 111, 98, 0.1);
+  --cursor-edge: rgba(47, 111, 98, 0.4);
+  --mx: 50%;
+  --my: 50%;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --grid-dot: rgba(30, 37, 43, 0.055);
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0f141a;
+  --bg-elevated: #151c24;
+  --bg-subtle: #1c2530;
+  --bg-header: rgba(15, 20, 26, 0.82);
+  --border: rgba(226, 232, 240, 0.09);
+  --border-strong: rgba(226, 232, 240, 0.16);
+  --text: #e9edf2;
+  --text-muted: #9aa5b1;
+  --text-soft: #717f8d;
+  --accent: #5fa899;
+  --accent-hover: #76baac;
+  --accent-contrast: #0f141a;
+  --accent-soft: rgba(95, 168, 153, 0.14);
+  --accent-border: rgba(95, 168, 153, 0.3);
+  --overlay-bg: rgba(15, 20, 26, 0.8);
+  --overlay-border: rgba(226, 232, 240, 0.14);
+  --overlay-text: #f1f5f9;
+  --overlay-muted: #cbd5e1;
+  --shadow-soft: 0 12px 32px -18px rgba(0, 0, 0, 0.52);
+  --shadow-hover: 0 20px 44px -20px rgba(0, 0, 0, 0.65);
+  --shadow-focus: 0 0 0 3px rgba(95, 168, 153, 0.2);
+  --cursor-glow: rgba(95, 168, 153, 0.12);
+  --cursor-edge: rgba(95, 168, 153, 0.48);
+  --grid-dot: rgba(226, 232, 240, 0.045);
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background-color: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  img {
+    image-orientation: from-image;
+  }
+}
+
+/* Permukaan adaptif tema dengan elevasi ringan saat hover */
+.surface-card {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-soft);
+  transition: transform 220ms var(--motion-ease);
+}
+
+.surface-card-interactive:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-hover);
+  transform: translateY(-2px);
+}
+
+.surface-subtle {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border);
+}
+
+.site-header {
+  background-color: var(--bg-header);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.site-header.scrolled {
+  background-color: color-mix(in srgb, var(--bg-header) 92%, transparent);
+}
+
+/* Overlay galeri adaptif (frosted terang di Light Mode, gelap lembut di Dark Mode) */
+.gallery-overlay {
+  background-color: var(--overlay-bg);
+  border-top: 1px solid var(--overlay-border);
+  color: var(--overlay-text);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.lightbox-media {
+  width: min(100%, 90vh);
+  aspect-ratio: 16 / 10;
+}
+
+.dot-backdrop {
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Animasi scroll reveal halus */
+.reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 560ms var(--motion-ease),
+    transform 560ms var(--motion-ease);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@keyframes heroEnter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hero-stagger {
+  animation: heroEnter 560ms var(--motion-ease) both;
+  animation-delay: var(--stagger-delay, 0ms);
+}
+
+/* Animasi muncul halus untuk panel/modal */
+@keyframes fadeScaleIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-fade-scale {
+  animation: fadeScaleIn 220ms var(--motion-ease) forwards;
+}
+
+@keyframes gentlePulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.skeleton {
+  background-color: var(--bg-subtle);
+  animation: gentlePulse 1.6s ease-in-out infinite;
+}
+
+/* Hilangkan scrollbar pada track horizontal opsional */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Scrubber range slider halus untuk galeri dengan banyak foto */
+.gallery-scrubber {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: var(--border-strong);
+  outline: none;
+  cursor: pointer;
+}
+
+.gallery-scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background-color: var(--accent);
+  border: 2px solid var(--bg-elevated);
+  box-shadow: var(--shadow-soft);
+  cursor: pointer;
+  transition: transform 220ms var(--motion-ease);
+}
+
+.gallery-scrubber::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+.gallery-scrubber::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background-color: var(--accent);
+  border: 2px solid var(--bg-elevated);
+  box-shadow: var(--shadow-soft);
+  cursor: pointer;
+  transition: transform 220ms var(--motion-ease);
+}
+
+.gallery-scrubber:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+@media (max-width: 639px) {
+  .text-xs {
+    font-size: 0.8125rem;
+    line-height: 1.45;
+  }
+}
+
+/* Hormati preferensi pengurangan animasi */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .surface-card-interactive:hover {
+    transform: none !important;
+  }
+
+  .theme-toggle:hover,
+  .lightbox-backdrop button:hover {
+    scale: 1 !important;
+  }
+
+  .animate-fade-scale,
+  .skeleton,
+  .hero-stagger {
+    animation: none !important;
+  }
+
+  .reading-progress {
+    display: none;
+  }
+
+  .parallax-layer {
+    transform: none !important;
+  }
+
+  .smart-image {
+    opacity: 1 !important;
+  }
+
+  .section-title-underline::after {
+    transform: scaleX(1);
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
