@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { ArrowUpRight, Check, Copy, Mail, Send } from "lucide-react";
 import { contacts } from "../data/portfolioData";
-import { useScrollReveal } from "../hooks/useScrollReveal";
+import {
+  updatePointerPosition,
+  useScrollReveal,
+} from "../hooks/useScrollReveal";
 import { SectionHeading } from "./SectionHeading";
 import { InstagramIcon, TikTokIcon } from "./SocialIcons";
 
@@ -17,6 +20,7 @@ function getGmailComposeUrl({ to, subject, body }) {
 
 export function Contact() {
   const [copied, setCopied] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -52,28 +56,76 @@ export function Contact() {
     if (formStatus) setFormStatus("");
   };
 
-  const handleSubmit = (event) => {
+  const webhookUrl = import.meta.env.VITE_N8N_WEBHOOK_URL?.trim();
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    if (isSubmitting) return;
+
+    setIsSubmitting(true);
+    setFormStatus("");
+
+    const trimmedName = formData.name.trim();
+    const trimmedEmail = formData.email.trim();
+    const trimmedMessage = formData.message.trim();
     const subject =
       formData.subject.trim() ||
-      `Halo Hilmi — Pesan dari ${formData.name.trim() || "Pengunjung Portofolio"}`;
+      `Halo Hilmi — Pesan dari ${trimmedName || "Pengunjung Portofolio"}`;
+
+    const payload = {
+      name: trimmedName,
+      from: trimmedEmail || trimmedName || "Pengunjung Portofolio",
+      email: trimmedEmail,
+      subject,
+      text: trimmedMessage,
+      source: "my-porto-contact-form",
+      sentAt: new Date().toISOString(),
+    };
+
     const bodyLines = [
-      `Nama: ${formData.name.trim()}`,
-      formData.email.trim() ? `Email balasan: ${formData.email.trim()}` : null,
+      `Nama: ${trimmedName}`,
+      trimmedEmail ? `Email balasan: ${trimmedEmail}` : null,
       "",
-      formData.message.trim(),
+      trimmedMessage,
     ].filter((line) => line !== null);
 
-    const gmailUrl = getGmailComposeUrl({
-      to: contacts.email,
-      subject,
-      body: bodyLines.join("\n"),
-    });
+    if (!webhookUrl) {
+      const gmailUrl = getGmailComposeUrl({
+        to: contacts.email,
+        subject,
+        body: bodyLines.join("\n"),
+      });
 
-    window.open(gmailUrl, "_blank", "noopener,noreferrer");
-    setFormStatus(
-      "Permintaan membuka Gmail dikirim. Jika tab belum terbuka, izinkan popup browser."
-    );
+      window.open(gmailUrl, "_blank", "noopener,noreferrer");
+      setFormStatus(
+        "Webhook belum diatur; membuka Gmail versi web di tab baru.",
+      );
+      setIsSubmitting(false);
+      return;
+    }
+
+    try {
+      const response = await fetch(webhookUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      setFormData({ name: "", email: "", subject: "", message: "" });
+      setFormStatus("Pesan berhasil dikirim.");
+    } catch {
+      setFormStatus(
+        "Gagal mengirim ke webhook. Pastikan workflow n8n aktif dan CORS/URL sudah benar.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const inputStyle = {
@@ -104,11 +156,14 @@ export function Contact() {
           {/* Kanal langsung: Email, TikTok, Instagram */}
           <div className="flex flex-col gap-4 lg:col-span-5">
             {/* Kartu Email dengan tombol salin */}
-            <div className="surface-card rounded-2xl p-5">
+            <div
+              onPointerMove={updatePointerPosition}
+              className="group cursor-border-glow spotlight-surface surface-card rounded-2xl p-5"
+            >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border"
+                    className="icon-badge-interactive flex h-10 w-10 items-center justify-center rounded-xl border"
                     style={{
                       backgroundColor: "var(--accent-soft)",
                       borderColor: "var(--accent-border)",
@@ -186,11 +241,12 @@ export function Contact() {
               href={contacts.tiktokUrl}
               target="_blank"
               rel="noreferrer"
-              className="group surface-card surface-card-interactive flex items-center justify-between gap-4 rounded-2xl p-5"
+              onPointerMove={updatePointerPosition}
+              className="group cursor-border-glow spotlight-surface surface-card surface-card-interactive flex items-center justify-between gap-4 rounded-2xl p-5"
             >
               <div className="flex items-center gap-3.5">
                 <div
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border"
+                  className="icon-badge-interactive flex h-10 w-10 items-center justify-center rounded-xl border"
                   style={{
                     backgroundColor: "var(--bg-subtle)",
                     borderColor: "var(--border)",
@@ -225,11 +281,12 @@ export function Contact() {
               href={contacts.instagramUrl}
               target="_blank"
               rel="noreferrer"
-              className="group surface-card surface-card-interactive flex items-center justify-between gap-4 rounded-2xl p-5"
+              onPointerMove={updatePointerPosition}
+              className="group cursor-border-glow spotlight-surface surface-card surface-card-interactive flex items-center justify-between gap-4 rounded-2xl p-5"
             >
               <div className="flex items-center gap-3.5">
                 <div
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border"
+                  className="icon-badge-interactive flex h-10 w-10 items-center justify-center rounded-xl border"
                   style={{
                     backgroundColor: "var(--bg-subtle)",
                     borderColor: "var(--border)",
@@ -260,10 +317,11 @@ export function Contact() {
             </a>
           </div>
 
-          {/* Form kontak sederhana yang membuka Gmail versi web */}
+          {/* Form kontak yang mengirim payload ke webhook n8n (dengan fallback Gmail web) */}
           <form
             onSubmit={handleSubmit}
-            className="surface-card flex flex-col justify-between rounded-2xl p-6 lg:col-span-7"
+            onPointerMove={updatePointerPosition}
+            className="cursor-border-glow spotlight-surface surface-card flex flex-col justify-between rounded-2xl p-6 lg:col-span-7"
           >
             <div>
               <h3
@@ -272,14 +330,6 @@ export function Contact() {
               >
                 Kirim pesan singkat
               </h3>
-              <p
-                className="mt-1 text-xs"
-                style={{ color: "var(--text-muted)" }}
-              >
-                Formulir ini akan membuka Gmail versi web di tab baru dengan isi
-                pesan siap kirim ke{" "}
-                <span className="font-mono">{contacts.email}</span>.
-              </p>
 
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
                 <label
@@ -365,7 +415,8 @@ export function Contact() {
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
               <button
                 type="submit"
-                className="contact-submit inline-flex cursor-pointer items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium hover:-translate-y-0.5 active:scale-95"
+                disabled={isSubmitting}
+                className="contact-submit inline-flex cursor-pointer items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium hover:-translate-y-0.5 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
                 style={{
                   backgroundColor: "var(--accent)",
                   color: "var(--accent-contrast)",
@@ -373,7 +424,7 @@ export function Contact() {
                 }}
               >
                 <Send className="h-4 w-4" strokeWidth={1.75} />
-                Lanjutkan ke Email
+                {isSubmitting ? "Mengirim..." : "Kirim Pesan"}
               </button>
 
               {formStatus && (

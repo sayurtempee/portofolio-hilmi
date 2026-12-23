@@ -20,7 +20,7 @@ function ProjectCard({ project, index, isFeaturedSpan = false }) {
       ref={ref}
       onPointerMove={updatePointerPosition}
       style={revealStyle}
-      className={`reveal group cursor-border-glow surface-card surface-card-interactive flex h-full flex-col overflow-hidden rounded-2xl ${
+      className={`reveal group cursor-border-glow spotlight-surface surface-card surface-card-interactive flex h-full flex-col overflow-hidden rounded-2xl ${
         isFeaturedSpan ? "md:col-span-2 md:grid md:grid-cols-12" : ""
       } ${isVisible ? "is-visible" : ""}`}
     >
@@ -85,7 +85,7 @@ function ProjectCard({ project, index, isFeaturedSpan = false }) {
           {project.tech.map((tech) => (
             <span
               key={tech}
-              className="surface-subtle rounded-full px-2.5 py-0.5 text-xs font-medium"
+              className="skill-chip surface-subtle rounded-full px-2.5 py-0.5 text-xs font-medium"
               style={{ color: "var(--text-muted)" }}
             >
               {tech}

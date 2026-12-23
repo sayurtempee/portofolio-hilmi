@@ -19,9 +19,10 @@ export function SectionHeading({
       <div className="max-w-2xl">
         {eyebrow && (
           <p
-            className="font-mono text-xs font-medium uppercase tracking-[0.16em]"
+            className="inline-flex items-center gap-2.5 font-mono text-xs font-medium uppercase tracking-[0.16em]"
             style={{ color: "var(--accent)" }}
           >
+            <span className="section-eyebrow-line" aria-hidden="true" />
             {eyebrow}
           </p>
         )}

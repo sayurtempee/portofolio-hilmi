@@ -2,7 +2,12 @@ import { useEffect, useState } from "react";
 import { ArrowUp } from "lucide-react";
 import { contacts, profile, siteConfig } from "../data/portfolioData";
 
+const START_YEAR = 2024;
 const CURRENT_YEAR = new Date().getFullYear();
+const yearLabel =
+  CURRENT_YEAR > START_YEAR
+    ? `${START_YEAR} - ${CURRENT_YEAR}`
+    : `${START_YEAR}`;
 
 export function Footer() {
   const [showBackToTop, setShowBackToTop] = useState(false);
@@ -36,7 +41,7 @@ export function Footer() {
             <span style={{ color: "var(--accent)" }}>.</span>
           </a>
           <p className="mt-1 text-xs" style={{ color: "var(--text-soft)" }}>
-            © {CURRENT_YEAR} {profile.name}
+            &copy; {yearLabel} {profile?.name}
           </p>
         </div>
 

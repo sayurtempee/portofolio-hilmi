@@ -1,6 +1,9 @@
 import { Code2, Database, Workflow } from "lucide-react";
 import { profile } from "../data/portfolioData";
-import { useScrollReveal } from "../hooks/useScrollReveal";
+import {
+  updatePointerPosition,
+  useScrollReveal,
+} from "../hooks/useScrollReveal";
 import { SectionHeading } from "./SectionHeading";
 
 const GROUP_ICONS = [Code2, Database, Workflow];
@@ -15,13 +18,14 @@ function SkillCard({ group, index }) {
   return (
     <article
       ref={ref}
+      onPointerMove={updatePointerPosition}
       style={revealStyle}
-      className={`reveal surface-card surface-card-interactive flex h-full flex-col rounded-2xl p-6 ${
+      className={`reveal group cursor-border-glow spotlight-surface surface-card surface-card-interactive flex h-full flex-col rounded-2xl p-6 ${
         isVisible ? "is-visible" : ""
       }`}
     >
       <div
-        className="flex h-10 w-10 items-center justify-center rounded-xl border"
+        className="icon-badge-interactive flex h-10 w-10 items-center justify-center rounded-xl border"
         style={{
           backgroundColor: "var(--accent-soft)",
           borderColor: "var(--accent-border)",
@@ -49,7 +53,7 @@ function SkillCard({ group, index }) {
         {group.items.map((skill) => (
           <span
             key={skill}
-            className="surface-subtle rounded-full px-2.5 py-1 text-xs font-medium"
+            className="skill-chip surface-subtle rounded-full px-2.5 py-1 text-xs font-medium"
             style={{ color: "var(--text-muted)" }}
           >
             {skill}

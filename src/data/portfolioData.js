@@ -593,6 +593,7 @@ export const fallbackGithubRepos = [
     language: "JavaScript",
     stargazers_count: 0,
     forks_count: 0,
+    pushed_at: null,
     updated_at: null,
     fork: false,
   },

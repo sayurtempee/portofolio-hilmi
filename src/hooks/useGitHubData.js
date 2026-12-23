@@ -1,34 +1,39 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fallbackGithubRepos } from "../data/portfolioData";
 
-const CACHE_TTL_MS = 10 * 60 * 1000; // 10 menit
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function getCacheKey(username, year) {
-  return `porto-gh-cache-v2-${username}-${year}`;
+  return `porto-gh-cache-v3-${username}-${year}`;
 }
 
-function readCache(username, year) {
+function readFallbackCache(username, year) {
   try {
-    const raw = window.sessionStorage.getItem(getCacheKey(username, year));
+    const raw = window.localStorage.getItem(getCacheKey(username, year));
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (!parsed || Date.now() - parsed.timestamp > CACHE_TTL_MS) return null;
+    if (!parsed?.data || !Array.isArray(parsed.data.repos)) return null;
     return parsed.data;
   } catch {
     return null;
   }
 }
 
-function writeCache(username, year, data) {
+function writeFallbackCache(username, year, data) {
   try {
-    window.sessionStorage.setItem(
+    window.localStorage.setItem(
       getCacheKey(username, year),
       JSON.stringify({ timestamp: Date.now(), data })
     );
   } catch {
-    // Abaikan jika sessionStorage penuh/diblokir
+    // Abaikan jika localStorage penuh/diblokir
   }
+}
+
+function toTimestampMs(isoDate) {
+  if (!isoDate) return 0;
+  const time = new Date(isoDate).getTime();
+  return Number.isNaN(time) ? 0 : time;
 }
 
 function toDateKey(date) {
@@ -144,8 +149,12 @@ function summarizeEvent(event) {
 
   switch (event.type) {
     case "PushEvent": {
-      const count =
-        event.payload?.size ?? event.payload?.commits?.length ?? 1;
+      const rawCount =
+        typeof event.payload?.size === "number"
+          ? event.payload.size
+          : Array.isArray(event.payload?.commits)
+            ? event.payload.commits.length
+            : null;
       const firstMessage = event.payload?.commits?.[0]?.message
         ?.split("\n")[0]
         ?.trim();
@@ -153,7 +162,10 @@ function summarizeEvent(event) {
       return {
         id: event.id,
         type: "push",
-        action: `Push ${count} commit ke ${branch}`,
+        action:
+          rawCount && rawCount > 0
+            ? `Push ${rawCount} commit ke ${branch}`
+            : `Push ke ${branch}`,
         repoName,
         repoUrl,
         detail: firstMessage || null,
@@ -229,34 +241,27 @@ function summarizeEvent(event) {
   }
 }
 
-async function loadGitHubSnapshot(username, primaryRepoName, force, signal) {
+async function loadGitHubSnapshot(username, signal) {
   const year = new Date().getFullYear();
-  if (!force) {
-    const cached = readCache(username, year);
-    if (cached) {
-      return { ...cached, loading: false };
-    }
-  }
-
+  const encodedUser = encodeURIComponent(username);
   const headers = { Accept: "application/vnd.github+json" };
   const [userRes, reposRes, eventsRes, contributionResult] = await Promise.all([
-    fetch(`https://api.github.com/users/${username}`, {
+    fetch(`https://api.github.com/users/${encodedUser}`, {
       headers,
+      cache: "no-store",
       signal,
     }),
     fetch(
-      `https://api.github.com/users/${username}/repos?sort=updated&per_page=30`,
-      { headers, signal }
+      `https://api.github.com/users/${encodedUser}/repos?sort=pushed&direction=desc&per_page=100`,
+      { headers, cache: "no-store", signal }
     ),
     fetch(
-      `https://api.github.com/users/${username}/events/public?per_page=100`,
-      { headers, signal }
+      `https://api.github.com/users/${encodedUser}/events/public?per_page=30`,
+      { headers, cache: "no-store", signal }
     ),
     fetch(
-      `https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(
-        username
-      )}?y=${year}`,
-      { signal }
+      `https://github-contributions-api.jogruber.de/v4/${encodedUser}?y=${year}`,
+      { cache: "no-store", signal }
     ).then(
       (response) => ({ response }),
       (error) => ({ error })
@@ -265,14 +270,13 @@ async function loadGitHubSnapshot(username, primaryRepoName, force, signal) {
 
   const responses = [userRes, reposRes, eventsRes];
   const rateLimited = responses.some(
-    (r) =>
-      r.status === 403 && r.headers.get("X-RateLimit-Remaining") === "0"
+    (r) => r.status === 403 || r.status === 429
   );
 
   if (rateLimited) {
     throw Object.assign(
       new Error(
-        "Batas permintaan GitHub API publik sementara tercapai. Menampilkan data fallback agar halaman tetap informatif."
+        "Batas permintaan GitHub API publik sementara tercapai (HTTP 403/429). Menampilkan data cadangan terakhir agar halaman tetap informatif."
       ),
       { isRateLimited: true }
     );
@@ -280,7 +284,7 @@ async function loadGitHubSnapshot(username, primaryRepoName, force, signal) {
 
   if (!userRes.ok || !reposRes.ok) {
     throw new Error(
-      "Tidak dapat memuat data terbaru dari GitHub API saat ini. Menampilkan informasi fallback."
+      "Tidak dapat memuat data terbaru dari GitHub API saat ini. Menampilkan data cadangan."
     );
   }
 
@@ -315,19 +319,15 @@ async function loadGitHubSnapshot(username, primaryRepoName, force, signal) {
     }
   }
 
-  // Prioritaskan repo utama portofolio lalu urutkan berdasarkan pembaruan terbaru
+  // Urutkan repositori berdasarkan waktu push terbaru (pushed_at)
   const sortedRepos = (Array.isArray(reposRaw) ? reposRaw : [])
     .filter((repo) => !repo.archived)
-    .sort((a, b) => {
-      if (a.name === primaryRepoName) return -1;
-      if (b.name === primaryRepoName) return 1;
-      return (
-        new Date(b.pushed_at || b.updated_at) -
-        new Date(a.pushed_at || a.updated_at)
-      );
-    });
+    .sort((a, b) => toTimestampMs(b.pushed_at) - toTimestampMs(a.pushed_at));
 
-  const safeEvents = Array.isArray(eventsRaw) ? eventsRaw : [];
+  // Urutkan event publik dari terbaru berdasarkan created_at
+  const safeEvents = (Array.isArray(eventsRaw) ? eventsRaw : []).sort(
+    (a, b) => toTimestampMs(b.created_at) - toTimestampMs(a.created_at)
+  );
   const activities = safeEvents.slice(0, 6).map(summarizeEvent);
 
   const nextData = {
@@ -342,11 +342,43 @@ async function loadGitHubSnapshot(username, primaryRepoName, force, signal) {
     usingFallback: false,
   };
 
-  if (contributions) writeCache(username, year, nextData);
+  writeFallbackCache(username, year, nextData);
   return { ...nextData, loading: false };
 }
 
-export function useGitHubData(username, primaryRepoName = "portofolio-hilmi") {
+function buildFallbackState(username, err) {
+  const year = new Date().getFullYear();
+  const cached = readFallbackCache(username, year);
+  const message =
+    err.message ||
+    "Koneksi ke GitHub API sedang bermasalah. Coba muat ulang beberapa saat lagi.";
+
+  if (cached) {
+    return {
+      ...cached,
+      loading: false,
+      error: message,
+      isRateLimited: Boolean(err.isRateLimited),
+      usingFallback: true,
+    };
+  }
+
+  return {
+    loading: false,
+    error: message,
+    contributionError: null,
+    isRateLimited: Boolean(err.isRateLimited),
+    profile: null,
+    repos: fallbackGithubRepos,
+    activities: [],
+    contributions: null,
+    fetchedAt: null,
+    usingFallback: true,
+  };
+}
+
+export function useGitHubData(username) {
+  const abortRef = useRef(null);
   const [state, setState] = useState({
     loading: true,
     error: null,
@@ -360,10 +392,12 @@ export function useGitHubData(username, primaryRepoName = "portofolio-hilmi") {
     usingFallback: false,
   });
 
-  useEffect(() => {
+  const fetchData = useCallback(() => {
+    abortRef.current?.abort();
     const controller = new AbortController();
+    abortRef.current = controller;
 
-    loadGitHubSnapshot(username, primaryRepoName, false, controller.signal)
+    loadGitHubSnapshot(username, controller.signal)
       .then((nextState) => {
         if (!controller.signal.aborted) {
           setState(nextState);
@@ -371,24 +405,14 @@ export function useGitHubData(username, primaryRepoName = "portofolio-hilmi") {
       })
       .catch((err) => {
         if (err.name === "AbortError" || controller.signal.aborted) return;
-        setState({
-          loading: false,
-          error:
-            err.message ||
-            "Koneksi ke GitHub API sedang bermasalah. Coba muat ulang beberapa saat lagi.",
-          contributionError: null,
-          isRateLimited: Boolean(err.isRateLimited),
-          profile: null,
-          repos: fallbackGithubRepos,
-          activities: [],
-          contributions: null,
-          fetchedAt: null,
-          usingFallback: true,
-        });
+        setState(buildFallbackState(username, err));
       });
+  }, [username]);
 
-    return () => controller.abort();
-  }, [username, primaryRepoName]);
+  useEffect(() => {
+    fetchData();
+    return () => abortRef.current?.abort();
+  }, [fetchData]);
 
   const refresh = useCallback(() => {
     setState((prev) => ({
@@ -398,26 +422,8 @@ export function useGitHubData(username, primaryRepoName = "portofolio-hilmi") {
       contributionError: null,
       isRateLimited: false,
     }));
-
-    loadGitHubSnapshot(username, primaryRepoName, true)
-      .then((nextState) => setState(nextState))
-      .catch((err) => {
-        setState({
-          loading: false,
-          error:
-            err.message ||
-            "Koneksi ke GitHub API sedang bermasalah. Coba muat ulang beberapa saat lagi.",
-          contributionError: null,
-          isRateLimited: Boolean(err.isRateLimited),
-          profile: null,
-          repos: fallbackGithubRepos,
-          activities: [],
-          contributions: null,
-          fetchedAt: null,
-          usingFallback: true,
-        });
-      });
-  }, [username, primaryRepoName]);
+    fetchData();
+  }, [fetchData]);
 
   return { ...state, refresh };
 }

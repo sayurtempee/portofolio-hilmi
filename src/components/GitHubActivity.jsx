@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   Activity,
   AlertCircle,
@@ -11,7 +12,10 @@ import {
 } from "lucide-react";
 import { siteConfig } from "../data/portfolioData";
 import { useGitHubData } from "../hooks/useGitHubData";
-import { useScrollReveal } from "../hooks/useScrollReveal";
+import {
+  updatePointerPosition,
+  useScrollReveal,
+} from "../hooks/useScrollReveal";
 import { SectionHeading } from "./SectionHeading";
 import { GitHubIcon } from "./SocialIcons";
 
@@ -27,22 +31,35 @@ const LANGUAGE_DOTS = {
 };
 const CURRENT_YEAR = new Date().getFullYear();
 
-function formatRelativeTime(isoDate) {
-  if (!isoDate) return "Baru saja";
+function formatRelativeTime(isoDate, nowMs = Date.now()) {
+  if (!isoDate) return "";
   const date = new Date(isoDate);
   if (Number.isNaN(date.getTime())) return "";
-  const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
+  const diffSec = Math.max(0, Math.floor((nowMs - date.getTime()) / 1000));
   if (diffSec < 60) return "baru saja";
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin} mnt lalu`;
+  if (diffMin < 60) return `${diffMin} menit lalu`;
   const diffHour = Math.floor(diffMin / 60);
   if (diffHour < 24) return `${diffHour} jam lalu`;
   const diffDay = Math.floor(diffHour / 24);
   if (diffDay < 30) return `${diffDay} hari lalu`;
   return date.toLocaleDateString("id-ID", {
-    day: "numeric",
+    day: "2-digit",
     month: "short",
     year: "numeric",
+  });
+}
+
+function formatAbsoluteDateTime(isoDate) {
+  if (!isoDate) return "";
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
   });
 }
 
@@ -88,8 +105,27 @@ export function GitHubActivity() {
     activities,
     contributions,
     fetchedAt,
+    usingFallback,
     refresh,
-  } = useGitHubData(siteConfig.githubUsername, "portofolio-hilmi");
+  } = useGitHubData(siteConfig.githubUsername);
+
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const updateNow = () => setNow(Date.now());
+    const intervalId = window.setInterval(updateNow, 60_000);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        updateNow();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, []);
 
   const { ref: contentRef, isVisible } = useScrollReveal();
   const {
@@ -511,12 +547,15 @@ export function GitHubActivity() {
                   </h3>
                 </div>
                 {fetchedAt && (
-                  <span
+                  <time
+                    dateTime={fetchedAt}
+                    title={`Sinkronisasi terakhir: ${formatAbsoluteDateTime(fetchedAt)}`}
                     className="font-mono text-[10px]"
                     style={{ color: "var(--text-soft)" }}
                   >
-                    {formatRelativeTime(fetchedAt)}
-                  </span>
+                    {usingFallback ? "Cache: " : "Sinkron: "}
+                    {formatRelativeTime(fetchedAt, now)}
+                  </time>
                 )}
               </div>
 
@@ -568,12 +607,16 @@ export function GitHubActivity() {
                           </p>
                         )}
                       </div>
-                      <span
-                        className="shrink-0 font-mono text-[10px]"
-                        style={{ color: "var(--text-soft)" }}
-                      >
-                        {formatRelativeTime(item.date)}
-                      </span>
+                      {item.date && (
+                        <time
+                          dateTime={item.date}
+                          title={formatAbsoluteDateTime(item.date)}
+                          className="shrink-0 font-mono text-[10px]"
+                          style={{ color: "var(--text-soft)" }}
+                        >
+                          {formatRelativeTime(item.date, now)}
+                        </time>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -632,7 +675,8 @@ export function GitHubActivity() {
                       href={repo.html_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="repo-card group surface-card surface-card-interactive flex h-full flex-col justify-between rounded-2xl p-5"
+                      onPointerMove={updatePointerPosition}
+                      className="repo-card group cursor-border-glow spotlight-surface surface-card surface-card-interactive flex h-full flex-col justify-between rounded-2xl p-5"
                       style={{
                         "--repo-delay": `${index * 55}ms`,
                         ...(isMainRepo
@@ -706,8 +750,13 @@ export function GitHubActivity() {
                             {repo.forks_count ?? 0}
                           </span>
                         </div>
-                        {repo.updated_at && (
-                          <span>{formatRelativeTime(repo.updated_at)}</span>
+                        {repo.pushed_at && (
+                          <time
+                            dateTime={repo.pushed_at}
+                            title={`Push terakhir: ${formatAbsoluteDateTime(repo.pushed_at)}`}
+                          >
+                            {formatRelativeTime(repo.pushed_at, now)}
+                          </time>
                         )}
                       </div>
                     </a>

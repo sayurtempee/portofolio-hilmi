@@ -33,6 +33,7 @@
   --shadow-focus: 0 0 0 3px rgba(47, 111, 98, 0.14);
   --cursor-glow: rgba(47, 111, 98, 0.1);
   --cursor-edge: rgba(47, 111, 98, 0.4);
+  --spotlight-fill: rgba(47, 111, 98, 0.055);
   --mx: 50%;
   --my: 50%;
   --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -64,6 +65,7 @@
   --shadow-focus: 0 0 0 3px rgba(95, 168, 153, 0.2);
   --cursor-glow: rgba(95, 168, 153, 0.12);
   --cursor-edge: rgba(95, 168, 153, 0.48);
+  --spotlight-fill: rgba(95, 168, 153, 0.085);
   --grid-dot: rgba(226, 232, 240, 0.045);
   color-scheme: dark;
 }
